@@ -546,7 +546,11 @@ static void update_offset(printbuffer * const buffer)
 static cJSON_bool compare_double(double a, double b)
 {
     double maxVal = fabs(a) > fabs(b) ? fabs(a) : fabs(b);
-    return (fabs(a - b) <= maxVal * DBL_EPSILON);
+#ifndef WC_DIFF
+        return (fabs(a - b) <= maxVal * DBL_EPSILON);
+#else
+        return (fabs(a - b) <= maxVal * (WC_DIFF));
+#endif
 }
 
 /* Render the number nicely from the given item into a string. */
@@ -559,6 +563,8 @@ static cJSON_bool print_number(const cJSON * const item, printbuffer * const out
     unsigned char number_buffer[26] = {0}; /* temporary buffer to print the number into */
     unsigned char decimal_point = get_decimal_point();
     double test = 0.0;
+    int after_decimal = 3;
+    float after_decimal_factor = 1;
 
     if (output_buffer == NULL)
     {
@@ -576,8 +582,18 @@ static cJSON_bool print_number(const cJSON * const item, printbuffer * const out
 	}
     else
     {
+        while (after_decimal < 15) {
+            if (d < after_decimal_factor) {
+                after_decimal++;
+            } else {
+                break;
+            }
+
+            after_decimal_factor = after_decimal_factor/10;
+        }
+
         /* Try 15 decimal places of precision to avoid nonsignificant nonzero digits */
-        length = sprintf((char*)number_buffer, "%1.15g", d);
+        length = sprintf((char*)number_buffer, "%1.*g", after_decimal, d);
 
         /* Check whether the original double can be recovered */
         if ((sscanf((char*)number_buffer, "%lg", &test) != 1) || !compare_double((double)test, d))
